@@ -1,0 +1,182 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Экономика склада</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#162f41;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}main{max-width:1220px;margin:auto;padding:22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-1px}h2,summary{font-size:18px;font-weight:650}small,.hint{color:#516779;font-size:13px}button,select,input,.button{font:inherit;border:1px solid #c5d3db;border-radius:7px;background:white;padding:7px;color:inherit;max-width:100%}button,.button,summary{cursor:pointer}button,.button{padding:8px 14px}button:hover,.button:hover{border-color:teal}input{width:100%;text-align:right;background:#f0f8ff;color:#075e9b}
+section,details,article{background:white;border-radius:14px;padding:18px;margin:14px 0;border:1px solid #dee7eb}
+.grid,.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stats article{margin:0}.stats strong{font-size:clamp(19px,2.1vw,28px);display:block;white-space:nowrap}article:first-child{background:#12384b;color:white}article:first-child small{color:#bfd8dd}.warning{background:#fff1ce;padding:12px;border-radius:8px;margin:14px 0}.neg{color:#bd4131}.pos{color:#087763}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:7px;text-align:right;border-bottom:1px solid #e6edef;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:#516779;font-weight:500}td input{width:105px}tr.total{background:#ecf6f4;font-weight:650}label{font-size:14px;display:grid;align-content:end;gap:5px}.chart{display:flex;gap:5px;height:110px;margin:15px 0}.bar{position:relative;flex:1;background:linear-gradient(transparent 49%,#ccd9dc 50%,transparent 51%)}.bar i{position:absolute;width:100%;border-radius:4px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pair section{min-width:0;margin:0}summary{margin-bottom:6px}#plans{max-height:370px}thead{position:sticky;top:0;background:white;z-index:1}
+@media(max-width:850px){.grid,.stats{grid-template-columns:1fr 1fr}.pair{display:block}.pair section{margin:12px 0}main{padding:10px}section,article,details{padding:11px}.stats strong{font-size:17px}.stats{gap:6px}td,th{padding:5px}td:first-child{white-space:normal;min-width:115px}td input{width:79px}}
+</style>
+<main>
+<header><div><small>ПЛАНИРОВАНИЕ  /  СКЛАД</small><h1>Фулфилмент + ПФЦ</h1></div><div class="row"><label class="button">Открыть JSON<input type="file" id="file" accept=".json" hidden style="display:none"></label><button id="save">Сохранить расчёт</button></div></header>
+<div class="row"><label>База фулфилмента<select id="period"></select></label><label>Горизонт<select id="span"></select></label><small>Все суммы в ₽ · Изменения сохраняйте в файл</small></div>
+<div class="warning" id="notice"></div>
+<div id="stats" class="stats"></div>
+<section><h2>План ПФЦ</h2><p class="hint">В базовых сменах укажите приёмку, размещение и прочие работы. Смены сборщиков добавляются автоматически с округлением вверх за сутки. При нулевой норме введите все смены вручную. Для отдельных недель меняйте график ниже. Одна смена — 12 часов одного человека. Для 30 дней последняя неделя учитывает 2/7 недельных смен и аренды. Литры на место усредняются по всем арендованным местам.</p>
+<div id="settings" class="grid"></div><p></p><div class="row"><label><select id="mode"><option value="1">Хранение по литрам на место</option><option value="0">Хранение по общему остатку</option></select></label><label><select id="daily"><option value="1">Аренда за место в сутки</option><option value="0">Аренда за место в неделю</option></select></label><button id="reset">Применить места и смены ко всем неделям</button></div></section>
+<div class="pair"><section><h2>Услуги ПФЦ</h2><p class="hint">Оплаченные операции в среднем за сутки. Хранение — средний остаток в тарифицируемых литрах. Строки начисляются независимо.</p><div id="services" class="scroll"></div></section>
+<section><h2>Результат за период</h2><div id="result" class="scroll"></div><p class="hint">¹ ФФ по ОПиУ, ПФЦ без НДС. Первые две строки справочные. В ОПиУ ФФ НДС отражён ниже EBITDA. База фулфилмента уже содержит общие расходы. В ПФЦ добавляйте только прирост затрат. Оценка чистой прибыли условна до проверки налогов.</p></section></div>
+<section><h2>Вклад ПФЦ по неделям</h2><div class="chart" id="chart"></div><div id="plans" class="scroll"></div><small>¹ Включая план УСН. Загрузка меняет число операций кроме хранения. Места и смены задаются независимо. Пустое поле недели наследует типовое значение.</small></section>
+<section><h2>ПФЦ за 30 дней · хранение и численность</h2>
+<p class="hint">Прибыль после НДС и плановой УСН. Строки — все человеко-смены в сутки, столбцы — оплачиваемые литры на место. Используются типовые параметры без недельных изменений.</p>
+<div id="matrix" class="scroll"></div><p id="threshold"></p></section>
+<section><h2>Сборка и нагрузка · 30 дней</h2>
+<p class="hint">Меняется только сборка. Стикеровка и подготовка оплачиваются отдельно по введённым объёмам. Прочие операции и базовая команда остаются прежними. Норма 0 отключает автоматическое добавление сборщиков.</p>
+<div class="scroll" id="steady"></div>
+<h2>Сколько литров на место нужно для целевой прибыли</h2><p class="hint">При типовом объёме обработки и рассчитанных сменах, после НДС и плановой УСН. Физическую вместимость нужно проверить.</p><div class="scroll" id="goals"></div></section>
+<section><h2>Экономика места и смены</h2><div id="unit"></div></section>
+<section><h2>Чувствительность к объёму операций</h2><p class="hint">Запас, аренда и базовые смены постоянны. Число сборщиков зависит от загрузки.</p><div class="scroll" id="cases"></div></section>
+<details><summary>Фулфилмент · история и состав расходов</summary><p>Среднее за выбранные месяцы пересчитано на дни плана через 30,4375 дня в месяце. В строках истории суммы за месяц. ФОТ включён в производственные расходы, аренда входит в общепроизводственные.</p><div class="scroll" id="history"></div></details>
+<details><summary>Как читать расчёт</summary>Вклад ПФЦ равен начислениям без НДС за девять услуг за вычетом смен с доплатами, аренды и дополнительных расходов. Порог покрытия показывает нужную выручку от обработки сверх хранения с учётом НДС, до УСН. Расчёт за период допускает компенсацию убыточных недель прибыльными. Показатели фулфилмента считаются неизменными. НДС выделяется из начислений по ставке r/(100+r). Для ПФЦ УСН задана плановой долей выручки без НДС. При объекте «доходы минус расходы» годовой налог может быть выше. Налог ФФ уже входит в его чистую прибыль. Выплаты собственнику, вложения и сроки оплаты в расчёт не входят. Для переноса данных используйте JSON только на доверенном устройстве.</details>
+</main>
+<script>'use strict'
+function weekly(p, week, factor=1) {
+  const days=week.days??7
+  const services=p.rates.map((rate,i)=>rate*days*(i===8?
+    (p.perPlace?p.liters*week.places:p.units[i]):p.units[i]*factor*week.load/100))
+  const handling=services.slice(0,8).reduce((a,b)=>a+b,0)
+  const storage=services[8]
+  const revenue=handling+storage
+  const vat=revenue*(p.vat||0)/(100+(p.vat||0))
+  const sales=revenue-vat
+  const pickers=p.speed?Math.ceil(p.units[5]*factor*week.load/100/p.speed):0
+  const shifts=days*(week.shifts/7+pickers)
+  const labor=shifts*p.pay*(1+p.fees/100)
+  const rent=week.places*p.rent*(p.daily?days:days/7)
+  const extra=p.extra*days/30.4375
+  const costs=labor+rent+extra
+  const contribution=sales-costs
+  const ff=p.base.map(x=>x*days/30.4375)
+  const ebitda=ff[6]+contribution
+  const tax=sales*p.deductions/100
+  const profit=contribution-tax
+  const net=ff[7]+profit
+  return {tax,profit,shifts,services,handling,storage,revenue,vat,sales,labor,rent,extra,costs,contribution,ff,ebitda,net}
+}
+function forecast(p,factor=1) {
+  const weeks=p.weeks.map(w=>weekly(p,w,factor))
+  const sum=f=>weeks.reduce((a,w)=>a+f(w),0)
+  const totals=Object.fromEntries(Object.keys(weeks[0]).map(k=>[k,Array.isArray(weeks[0][k])?
+    weeks[0][k].map((_,i)=>sum(w=>w[k][i])):sum(w=>w[k])]))
+  const required=Math.max(0,totals.costs*(1+(p.vat||0)/100)-totals.storage)
+  return {...totals,weeks,required,ratio:required===0?0:totals.handling?required/totals.handling:null}
+}
+if(typeof module!=='undefined') module.exports=forecast
+</script>
+<script>
+const initial=null
+const $=id=>document.getElementById(id)
+const money=n=>Math.round(n).toLocaleString('ru-RU')
+const color=n=>n<0?'neg':'pos'
+const labels=['Разгрузка коробок','Разгрузка паллет','Приёмка, ШК','Раскладка коробок','Раскладка паллет','Сборка, ШК','Стикеровка, ШК','Подготовка, ШК','Хранение, л']
+const fields={places:'Арендовано мест',rent:'Тариф за место, ₽',shifts:'Базовые смены в неделю',speed:'Сборка, шт. за смену',pay:'Ставка за смену, ₽',fees:'Доплаты на ФОТ, %',extra:'Доп. расходы, ₽/мес.',vat:'НДС внутри тарифа, %',liters:'Оплачиваемых л / место',deductions:'План УСН, % без НДС',load:'Загрузка, % от ввода'}
+const blank={speed:0,liters:0,perPlace:false,vat:0,history:[],rates:Array(9).fill(0),units:Array(9).fill(0),places:0,rent:0,shifts:0,pay:0,fees:0,extra:0,deductions:0,load:100,daily:true,span:4,period:'2026',overrides:[]}
+const input=(id,n,ph='')=>`<input type="number" step="any" min="0" id="${id}" value="${n??''}" placeholder="${ph}" aria-label="${id}">`
+const table=(cols,rows)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const val=id=>Math.max(0,Number($(id).value)||0)
+let data
+function init(obj){
+ data={...blank,...obj}
+ const periods=[...new Set(data.history.map(r=>r[0].slice(0,4)))]
+ $('period').innerHTML=['Все месяцы',...periods,...data.history.map(r=>r[0])].map(v=>`<option>${v}</option>`).join('')
+ $('period').value=data.period
+ if(!$('period').value)$('period').selectedIndex=0
+ $('span').innerHTML=[1,4,5,8,13,26,52].map(v=>`<option value="${v}">${v===5?'30 дней':v+' нед. · '+v*7+' дн.'}</option>`).join('')
+ $('span').value=data.span
+ $('mode').value=+data.perPlace
+ $('daily').value=+data.daily
+ $('settings').innerHTML=Object.entries(fields).map(([k,v])=>'<label>'+v+input(k,data[k])+'</label>').join('')
+ $('services').innerHTML=table(['Услуга','₽/ед.','Ед./день','За период'],labels.map((v,i)=>[v,input('r'+i,data.rates[i]),input('u'+i,data.units[i]),'<span id="s'+i+'"></span>']))
+ $('history').innerHTML=table(['Месяц','Выручка','Произв.','в т.ч. ФОТ','Общепр.','в т.ч. аренда','Косвенные','EBITDA','Чистая','После выплат'],data.history.map(([m,...r])=>[m,...r.map(money)]))
+ plans()
+}
+const keys=['places','shifts','load']
+function plans(){
+ $('plans').innerHTML=table(['Неделя','Места','База/нед.','Объём, %','Всего смен','Без НДС','Затраты¹','Прибыль'],Array.from({length:val('span')},(_,i)=>[val('span')===5&&i===4?'5 (2 дня)':i+1,...keys.map(k=>input(k+i,data.overrides[i]?.[k],val(k))),...['team','rev','cost','net'].map(k=>'<span id="'+k+i+'"></span>')]))
+ render()
+}
+function render(){
+ $('deductions').max=99.99
+ if(val('deductions')>=100)$('deductions').value=99.99
+ for(const k in fields)data[k]=val(k)
+ data.period=$('period').value
+ data.span=val('span')
+ data.daily=!!val('daily')
+ data.perPlace=!!val('mode')
+ $('liters').disabled=!data.perPlace
+ $('u8').disabled=data.perPlace
+ $('u8').style.opacity=data.perPlace?0.55:1
+ data.rates=labels.map((_,i)=>val('r'+i))
+ if(data.perPlace)$('u8').value=data.places*data.liters
+ data.units=labels.map((_,i)=>val('u'+i))
+ const rows=data.history.filter(r=>data.period==='Все месяцы'||r[0].startsWith(data.period))
+ const base=Array.from({length:9},(_,i)=>rows.reduce((s,r)=>s+r[i+1],0)/(rows.length||1))
+ const weeks=Array.from({length:data.span},(_,i)=>{
+ const w={},o={}
+ for(const k of keys){const el=$(k+i);el.placeholder=data[k];if(el.value!=='')o[k]=val(k+i);w[k]=o[k]??data[k]}
+ data.overrides[i]=o
+ w.days=data.span===5&&i===4?2:7;return w})
+ const p={...data,weeks,base},a=forecast(p),f=a.ff
+ const gross=(1+data.vat/100)/(1-Math.min(data.deductions,99.99)/100)
+ const shiftCost=data.pay*(1+data.fees/100)
+ const rentDay=data.rent/(data.daily?1:7)
+ const liters=data.rates[8]?Math.ceil(rentDay*gross/data.rates[8]-1e-8):null
+ const picks=data.rates[5]?Math.ceil(shiftCost*gross/data.rates[5]-1e-8):null
+ $('unit').textContent='Аренду одного места покрывают '+(liters===null?'—':money(liters))+' л в сутки. Порог оплаты смены только за счёт сборки · '+(picks===null?'—':money(picks))+' шт. Оба порога учитывают НДС и план УСН.'
+ const density=data.perPlace?data.liters:data.places?data.units[8]/data.places:0
+ const month=(units,volume=density,people=null)=>forecast({...p,units,speed:people===null?data.speed:0,perPlace:true,liters:volume,weeks:[{days:30,shifts:people===null?data.shifts:people*7,places:data.places,load:data.load}]})
+ const m=month(data.units)
+ const sorted=xs=>[...new Set(xs)].sort((a,b)=>a-b)
+ const volumes=sorted([0,300,500,700,1000,density])
+ const people=m.shifts/30
+ $('matrix').innerHTML=table(['Смен/сут.',...volumes.map(l=>money(l)+' л')],sorted([2,4,6,8,people]).map(n=>[+n.toFixed(2),...volumes.map(l=>{
+ const x=month(data.units,l,n).profit
+ return '<span class="'+color(x)+'"'+(n===people&&density===l?' style="font-weight:800;text-decoration:underline"':'')+'>'+money(x)+'</span>'
+ })]))
+ const target=goal=>data.places&&data.rates[8]?Math.ceil(Math.max(0,(m.costs+goal)*gross-m.handling)/(data.places*30*data.rates[8])-1e-8):null
+ $('threshold').textContent='Типовой день · '+(+people.toFixed(2))+' смен, из них дополнительно на сборку '+Math.round(people-data.shifts/7)+'. Порог покрытия всех затрат · '+(target(0)??'—')+' л на место.'
+ $('steady').innerHTML=table(['Сборок/день','Всего смен/день','ФОТ','Прибыль ПФЦ','Вместе с ФФ'],sorted([data.units[5],1200,1350,1500,2700,4000]).map(q=>{
+ const u=data.units.slice()
+ u[5]=q
+ const b=month(u)
+ return [+(q*data.load/100).toFixed(2),+(b.shifts/30).toFixed(2),money(b.labor),money(b.profit),money(b.net)]
+ }))
+ $('goals').innerHTML=table(['Прибыль ПФЦ за 30 дней','Оплачиваемых л/место'],[0,500000,1000000,2000000].map(goal=>[money(goal),target(goal)??'—']))
+ const warn=['Сценарий. Проверьте литры и смены.']
+ if(data.units[2]>data.units[7]*1.3)warn.push('Приёмка выше отгрузки. Постоянный остаток при таком потоке не подтверждён.')
+ if(!rows.length)warn.push('Откройте JSON со своим сценарием. Без истории прибыль фулфилмента равна нулю.')
+ if(!a.revenue||!a.labor||!a.rent)warn.push('Черновик. Проверьте объёмы услуг, места и смены. Нули считаются буквально.')
+ if(!data.deductions)warn.push('УСН ПФЦ не учтена.')
+ $('notice').textContent=warn.join(' ')||'Сценарий по введённым параметрам. Проверьте единицу аренды и состав начислений.'
+ $('stats').innerHTML=[['Прибыль склада',a.net,'План после налогов'],['Прибыль ПФЦ',a.profit,'После НДС и плана УСН'],['Прибыль ФФ',f[7],rows.length+' мес. в базе'],['ФОТ ПФЦ',a.labor,money(a.shifts)+' смен за период']].map(([l,n,h],i)=>`<article>${l}<strong class="${i===1?color(n):''}">${money(n)} ₽</strong><small>${h}</small></article>`).join('')
+ a.services.forEach((v,i)=>$('s'+i).textContent=money(v))
+ $('result').innerHTML=table(['Показатель','ФФ','ПФЦ','Вместе'],[
+ ['Начислено ПФЦ',0,a.revenue],['НДС ПФЦ',0,a.vat],['Выручка¹',f[0],a.sales],['ФОТ производства',f[2],a.labor],['Аренда',f[4],a.rent],['Прочие расходы',f[1]-f[2]+f[3]-f[4]+f[5],a.extra],['EBITDA',f[6],a.contribution],['План УСН ПФЦ',0,a.tax],['Чистая, оценка',f[7],a.profit]].map(([k,x,y])=>[k,money(x),money(y),money(x+y)]))
+ $('result').querySelectorAll('tbody tr')[8].className='total'
+ const max=Math.max(1,...a.weeks.map(w=>Math.abs(w.profit)))
+ $('chart').innerHTML=a.weeks.map((w,i)=>{
+ $('team'+i).textContent=+w.shifts.toFixed(2);$('rev'+i).textContent=money(w.sales);$('cost'+i).textContent=money(w.costs+w.tax)
+ const n=w.profit
+ $('net'+i).textContent=money(n);$('net'+i).className=color(n)
+ return `<div class="bar" title="Неделя ${i+1} · ${money(n)} ₽"><i class="${color(n)}" style="background:currentColor;${n<0?'top':'bottom'}:50%;height:${Math.abs(n)*50/max}%"></i></div>`
+ }).join('')
+ $('cases').innerHTML=table(['Обработка','Начисления ПФЦ','Смены','Прибыль ПФЦ','Прибыль склада'],[.7,1,1.3].map(x=>{const b=forecast(p,x);return [money(x*100)+'%',money(b.revenue),money(b.shifts),money(b.profit),money(b.net)]}))
+}
+document.oninput=e=>{if(e.target.type==='number'||['period','daily','mode'].includes(e.target.id))render()}
+$('span').onchange=plans
+$('reset').onclick=()=>{data.overrides.forEach(o=>{delete o.places;delete o.shifts});plans()}
+$('save').onclick=()=>{const link=document.createElement('a');link.download='warehouse.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+$('file').onchange=async e=>{
+ try{
+ const obj=JSON.parse(await e.target.files[0].text())
+ const num=v=>Number.isFinite(v)&&v>=0&&v<1e12
+ if(!obj.history.every(r=>r.length===10&&/^20\d\d-\d\d$/.test(r[0])&&r.slice(1).every(Number.isFinite))||
+ !['rates','units'].every(k=>{const a=obj[k]??blank[k];return a.length===9&&a.every(num)})||
+ !Object.keys(fields).every(k=>num(obj[k]??blank[k]))||
+ ![1,4,5,8,13,26,52].includes(obj.span??4)||
+ !(obj.overrides??[]).every(o=>o&&typeof o==='object'&&keys.every(k=>num(o[k]??0))))throw Error()
+ init(obj)
+ }catch{alert('Проверьте формат файла модели.')}
+}
+init(initial)
+</script></html>
