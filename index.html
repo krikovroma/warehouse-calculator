@@ -187,7 +187,6 @@ function render(){
  const reportHTML=head(['Статья','За месяц, ₽','% выручки','Расчёт'])+
  group('01   Начисления за услуги')+services+
  line('Всего начислено',a.billed,'С учётом НДС','sub',false)+
- line(adjust('vat','НДС'),-a.vat,num(p.vat,2)+' / '+num(100+p.vat,2),'',false)+
  line('Выручка без НДС',a.sales,'База для рентабельности','sub')+
  group('02   Прямые расходы')+
  line('Аренда паллетомест',-a.rent,num(p.places)+' × 30 ₽ × '+DAYS+' дн.')+
@@ -196,9 +195,11 @@ function render(){
  line('Итого ФОТ с доплатами',-a.labor,'В составе прямых расходов','sub')+
  line('Итого прямые расходы',-a.direct,'Аренда и персонал','sub')+
  profit('Валовая прибыль',a.gross,a.grossMargin)+
- group('03   Операционные расходы и налоги')+
+ group('03   Операционные расходы')+
  line(adjust('extra','Прочие расходы'),-p.extra,'За месяц')+
  profit('Операционная прибыль',a.operating,a.operatingMargin)+
+ group('04   Налоги')+
+ line(adjust('vat','НДС в начислениях'),a.vat,'Уже исключён из выручки · '+num(p.vat,2)+' / '+num(100+p.vat,2),'',false)+
  line(adjust('deductions','УСН, план'),-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
  profit('Чистая прибыль',a.net,a.netMargin)
  // Preserve the live input nodes and cursor during edits.
