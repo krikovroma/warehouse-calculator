@@ -190,7 +190,7 @@ function render(){
  line('Выручка без НДС',a.sales,'База для рентабельности','sub')+
  group('02   Прямые расходы')+
  line('Аренда паллетомест',-a.rent,num(p.places)+' × 30 ₽ × '+DAYS+' дн.')+
- line('Оплата смен',-a.wages,a.headcount+' чел. × 15 смен × '+num(p.pay,2)+' ₽')+
+ line('ФОТ сотрудники',-a.wages,a.headcount+' чел. × 15 смен × '+num(p.pay,2)+' ₽')+
  line('Итого ФОТ',-a.labor,'С налогом и комиссией','sub')+
  line('Итого прямые расходы',-a.direct,'Аренда и персонал','sub')+
  profit('Валовая прибыль',a.gross,a.grossMargin)+
