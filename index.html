@@ -17,7 +17,7 @@ input:invalid{outline:2px solid #aa5020}
 label{display:grid;align-content:end;gap:5px;font-size:13px}
 aside,section,details{margin-top:16px;border:1px solid #d5e0e5;border-radius:10px;background:white;overflow:hidden}
 aside,details{padding:16px 19px}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
 .note{font-size:13px;color:#516979;margin-top:8px}
 #notice{background:#fff5da;padding:9px 14px;border-radius:6px;color:#805013}
 #rent{font-weight:600;color:#12695e}
@@ -40,9 +40,12 @@ thead{background:#143749;color:#fff}th{font-weight:550}
 tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 .top{padding:14px 16px}.foot{padding:12px 16px;margin:0}
 #services input{max-width:125px;padding:5px}
-@media(max-width:900px){.grid{grid-template-columns:repeat(3,1fr)}td,th{padding:7px 10px}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}td,th{padding:7px 10px}}
 @media(max-width:660px){#breakeven th{white-space:normal}#breakeven td{padding:7px 3px}main{padding:10px}.grid{grid-template-columns:repeat(2,1fr)}aside,details{padding:12px}.line{gap:7px}td,th{padding:7px 5px}table{font-size:12px}#report td:last-child:not([colspan]),#report th:last-child{display:none}#report td:first-child{width:44%}#services input{width:85px}.button,button{padding:8px}#services td:first-child{min-width:90px}}
 .percent{display:flex;align-items:center;gap:6px}.percent b{font-weight:500}
+.adjust{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.adjust span{display:inline-flex;align-items:center;gap:5px;color:#516979;font-size:12px}
+.adjust input{width:93px;font-size:14px;padding:4px 6px}
 </style>
 <main>
 <header><div><div class="tag">ПФЦ / МЕСЯЧНЫЙ ПЛАН</div><h1>Финансовая модель</h1></div>
@@ -60,7 +63,7 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <section>
 <div class="line top"><h2>Отчёт о прибылях и убытках</h2><span id="period"></span></div>
 <div class="scroll"><table id="report"></table></div>
-<p class="note foot">Доли и рентабельность рассчитаны от выручки без НДС. При нулевой выручке стоит прочерк. Расходы показаны со знаком минус. Суммы округляются после расчёта.</p>
+<p class="note foot">Голубые поля можно менять прямо в таблице. Доли и рентабельность рассчитаны от выручки без НДС. При нулевой выручке стоит прочерк. Расходы показаны со знаком минус. Суммы округляются после расчёта.</p>
 </section>
 <section>
 <h2 class="top">Точка безубыточности за месяц</h2>
@@ -83,7 +86,7 @@ function month(p) {
   const days=DAYS
   const capacity=CAPACITY
   const occupied=capacity*p.fill/100
-  const liters=p.liters??(occupied*p.billable/100)
+  const liters=p.liters??occupied
   const quantities=p.units.map((q,i)=>days*(i===8?places*liters:q))
   const services=quantities.map((q,i)=>q*p.rates[i])
   const billed=services.reduce((a,b)=>a+b,0)
@@ -110,9 +113,8 @@ function month(p) {
   const perLiter=places*days*p.rates[8]
   const minLiters=!storageNeeded?0:perLiter?storageNeeded/perLiter:null
   const breakEven=minLiters===null?null:Math.max(0,Math.ceil(minLiters-1e-8))
-  const shareNeeded=!storageNeeded?0:occupied&&perLiter?100*minLiters/occupied:null
   const cushion=billed-required
-  return {required,storageNeeded,minLiters,breakEven,shareNeeded,cushion,
+  return {required,storageNeeded,minLiters,breakEven,cushion,
     capacity,occupied,liters,quantities,services,billed,sales,vat,operations,workers,shifts,wages,fees,labor,rent,direct,gross,operating,tax,net,
     grossMargin:margin(gross),operatingMargin:margin(operating),netMargin:margin(net),processing}
 }
@@ -120,21 +122,25 @@ if(typeof module!=='undefined')module.exports=month
 </script>
 <script>
 const initial=null
-const demo={places:1000,fill:70,billable:100,productivity:1200,pay:3500,fees:10,extra:0,vat:5,deductions:1,
+const demo={places:1000,fill:70,productivity:1200,pay:3500,fees:10,extra:0,vat:5,deductions:1,
  rates:[8,20,3,8,20,5,1,2,.08],units:[0,0,3000,20,5,1000,1000,900,0]}
-const fields={places:'Паллетоместа, шт.',fill:'Места Хранения заполнены на',billable:'Доля к оплате, %',productivity:'Операций на человека в день',pay:'Ставка за смену, ₽',fees:'Доплаты на ФОТ, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
+const fields={places:'Паллетоместа, шт.',fill:'Места Хранения заполнены на',productivity:'Операций на человека в день',pay:'Ставка за смену, ₽'}
+const financial={fees:'Доплаты на ФОТ, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
 const names=['Разгрузка коробок','Разгрузка паллет','Приёмка товара','Раскладка коробок','Раскладка паллет','Сборка','Стикеровка','Подготовка к отгрузке','Хранение']
 const units=['кор.','пал.','шт.','кор.','пал.','шт.','шт.','шт.','л·сут.']
 const $=id=>document.getElementById(id)
 const num=(n,d=0)=>Math.abs(n)<0.5*10**(-d)?'0':n.toLocaleString('ru-RU',{maximumFractionDigits:d})
 const pct=n=>n===null?'—':(n||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' %'
-const field=(id,n,label)=>`<input id="${id}" type="number" aria-label="${label}" min="${id==='productivity'?1:0}" step="${['places','productivity'].includes(id)?'1':'any'}" max="${id==='deductions'?99.99:['billable','fill'].includes(id)?100:1e9}" value="${n}" required>`
+const field=(id,n,label)=>`<input id="${id}" type="number" aria-label="${label}" min="${id==='productivity'?1:0}" step="${['places','productivity'].includes(id)?'1':'any'}" max="${id==='deductions'?99.99:id==='fill'?100:1e9}" value="${n}" required>`
 const head=arr=>'<thead><tr>'+arr.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'
 const row=(arr,cls='')=>'<tr class="'+cls+'">'+arr.map(x=>'<td>'+x+'</td>').join('')+'</tr>'
 const group=t=>'<tr class="group"><td colspan="4">'+t+'</td></tr>'
 let p,source
+const keys=Object.keys({...fields,...financial})
 function init(obj,message){
  source=message
+ p={...obj}
+ $('report').replaceChildren()
  $('settings').innerHTML=Object.entries(fields).map(([k,label])=>'<label>'+label+(k==='fill'?'<span class="percent">'+field(k,obj[k],label)+'<b>%</b></span>':field(k,obj[k],label))+'</label>').join('')
  $('services').innerHTML=head(['Услуга','Тариф, ₽','Ед./сутки','За месяц, ₽'])+names.map((n,i)=>row([n,field('r'+i,obj.rates[i],n+' тариф'),i===8?'<span id="storage"></span>':field('u'+i,obj.units[i],n+' в сутки'),'<span id="s'+i+'"></span>'])).join('')
  render()
@@ -145,38 +151,54 @@ function render(){
  $('notice').textContent=invalid?'Проверьте выделенное поле. Таблица показывает последний корректный расчёт.':source
  if(invalid)return
  const v=id=>Number($(id).value)
- p=Object.fromEntries(Object.keys(fields).map(k=>[k,v(k)]))
+ p=Object.fromEntries(keys.map(k=>[k,$(k)?v(k):p[k]]))
  p.rates=names.map((_,i)=>v('r'+i))
  p.units=names.map((_,i)=>i===8?0:v('u'+i))
  const a=month(p)
  $('period').textContent=DAYS+' дн. · рубли'
  $('rent').textContent='Аренда  ·  30 ₽ за место в сутки  ·  '+num(a.rent)+' ₽/мес.'
  $('storage').textContent=num(p.places*a.liters,2)
- $('volume').textContent='Ячейка · '+num(a.capacity,2)+' л, занято '+num(a.occupied,2)+' л. К оплате по сценарию · '+num(a.liters,2)+' л на место, всего '+num(a.liters*p.places,2)+' л в сутки.'
- $('crew').textContent='За сутки · '+num(a.operations,1)+' операций ÷ '+num(p.productivity)+' на человека → '+a.workers+' чел. За месяц · '+num(a.shifts)+' смен по '+num(p.pay*(1+p.fees/100),2)+' ₽.'
+ $('volume').textContent='Ячейка · '+num(a.capacity,2)+' л, занято '+num(a.liters,2)+' л на место. Всего '+num(a.liters*p.places,2)+' л.'
+ $('crew').textContent='За сутки · '+num(a.operations,1)+' операций ÷ '+num(p.productivity)+' на человека → '+a.workers+' чел. За месяц · '+num(a.shifts)+' смен.'
+ const adjust=(id,title)=>'<label class="adjust">'+title+'<span>'+field(id,p[id],financial[id])+(id==='extra'?'₽':'%')+'</span></label>'
  const line=(name,value,note='',cls='',share=true)=>row([name,num(value),share&&a.sales?pct(value/a.sales*100):'—',note],cls)
  const profit=(name,n,m)=>row([name,num(n),pct(m),'Рентабельность от выручки'],'profit'+(n<0?' loss':''))
  const services=a.services.map((value,i)=>{
    $('s'+i).textContent=num(value)
    return line(names[i],value,num(a.quantities[i],2)+' '+units[i]+' × '+num(p.rates[i],4)+' ₽','',false)
  }).join('')
- $('report').innerHTML=head(['Статья','За месяц, ₽','% выручки','Расчёт'])+
+ const reportHTML=head(['Статья','За месяц, ₽','% выручки','Расчёт'])+
  group('01   Начисления за услуги')+services+
  line('Всего начислено',a.billed,'С учётом НДС','sub',false)+
- line('НДС',-a.vat,num(p.vat,2)+' / '+num(100+p.vat,2),'',false)+
+ line(adjust('vat','НДС'),-a.vat,num(p.vat,2)+' / '+num(100+p.vat,2),'',false)+
  line('Выручка без НДС',a.sales,'База для рентабельности','sub')+
  group('02   Прямые расходы')+
  line('Аренда паллетомест',-a.rent,num(p.places)+' × 30 ₽ × '+DAYS+' дн.')+
  line('Оплата смен',-a.wages,a.workers+' чел. × '+DAYS+' дн. × '+num(p.pay,2)+' ₽')+
- line('Доплаты на ФОТ',-a.fees,num(p.fees,2)+' % от выплат')+
+ line(adjust('fees','Доплаты на ФОТ'),-a.fees,num(p.fees,2)+' % от выплат')+
  line('Итого ФОТ с доплатами',-a.labor,'В составе прямых расходов','sub')+
  line('Итого прямые расходы',-a.direct,'Аренда и персонал','sub')+
  profit('Валовая прибыль',a.gross,a.grossMargin)+
  group('03   Операционные расходы и налоги')+
- line('Прочие расходы',-p.extra,'За месяц')+
+ line(adjust('extra','Прочие расходы'),-p.extra,'За месяц')+
  profit('Операционная прибыль',a.operating,a.operatingMargin)+
- line('УСН, план',-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
+ line(adjust('deductions','УСН, план'),-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
  profit('Чистая прибыль',a.net,a.netMargin)
+ // Preserve the live input nodes and cursor during edits.
+ const report=$('report')
+ if(!report.rows.length) report.innerHTML=reportHTML
+ else {
+   const next=document.createElement('table')
+   next.innerHTML=reportHTML
+   Array.from(next.rows).forEach((r,i)=>{
+     const current=report.rows[i]
+     current.className=r.className
+     Array.from(r.cells).forEach((c,j)=>{
+       const cell=current.cells[j]
+       if(!cell.querySelector('input')&&cell.textContent!==c.textContent)cell.textContent=c.textContent
+     })
+   })
+ }
  const densities=[...new Set([0,300,500,700,1000,a.liters])].sort((a,b)=>a-b)
  const cases=densities.map(l=>month({...p,liters:l}))
  $('cases').innerHTML=head(['Литров на место',...densities.map(l=>num(l,2)+(l===a.liters?' ✓':''))])+
@@ -187,10 +209,9 @@ function render(){
  metric('Начисления с НДС, ₽',num(a.billed,2),num(a.required,2))+
  metric('Обработка, ₽',num(a.processing,2),num(a.processing,2))+
  metric('Хранение, ₽',num(a.services[8],2),num(a.storageNeeded,2))+
- metric('Оплачиваемых л на место',num(a.liters,2),a.breakEven===null?'—':num(a.breakEven))+
- metric('Доля занятого объёма к оплате',pct(p.billable),pct(a.shareNeeded===null?null:Math.ceil(a.shareNeeded*100-1e-8)/100))+
+ metric('Литров на место',num(a.liters,2),a.breakEven===null?'—':num(a.breakEven))+
  row(['Запас над порогом, ₽',num(a.cushion,2),'0'],'profit'+(a.cushion<0?' loss':''))
- $('threshold').textContent='При неизменных расходах и объёме обработки, с учётом НДС и плановой УСН. Пороги в литрах и процентах округлены вверх. '+(a.shareNeeded===null||a.shareNeeded>100?'При текущем запасе и тарифе хранения выйти в ноль невозможно.':a.storageNeeded===0?'Обработка покрывает все расходы.':'')
+ $('threshold').textContent='При неизменных расходах и объёме обработки, с учётом НДС и плановой УСН. Порог в литрах округлён вверх. '+(a.minLiters===null||a.minLiters>CAPACITY?'При текущей вместимости и тарифе хранения выйти в ноль невозможно.':a.storageNeeded===0?'Обработка покрывает все расходы.':'')
 
 }
 document.oninput=e=>{if(e.target.id!=='file')render()}
@@ -211,11 +232,10 @@ $('file').onchange=async e=>{
   x.extra??=0
   if(x.fill===undefined&&valid(x.liters)){
     x.fill=x.liters/CAPACITY*100
-    x.billable=100
   }
-  if(x.fill>100||x.billable>100||!Number.isInteger(x.productivity)||x.productivity<1||!Number.isInteger(x.places)||x.deductions>=100||
-    !Object.keys(fields).every(k=>valid(x[k]))||![x.rates,x.units].every(a=>Array.isArray(a)&&a.length===9&&a.every(valid)))throw Error()
-  init(x,'Загружены параметры ПФЦ. Оплата хранения расчётная. Проверьте долю к оплате и среднюю выработку.')
+  if(x.fill>100||!Number.isInteger(x.productivity)||x.productivity<1||!Number.isInteger(x.places)||x.deductions>=100||
+    !keys.every(k=>valid(x[k]))||![x.rates,x.units].every(a=>Array.isArray(a)&&a.length===9&&a.every(valid)))throw Error()
+  init(x,'Загружены параметры ПФЦ. Хранение рассчитано по всему занятому объёму.')
  }catch{alert('Файл не содержит корректных параметров ПФЦ.')}
  e.target.value=''
 }
