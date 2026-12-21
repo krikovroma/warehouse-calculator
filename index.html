@@ -113,13 +113,13 @@ function month(p) {
   const fees=wages*p.fees/100
   const labor=wages+fees
   const rent=places*days*RENT_PER_DAY
-  const direct=labor+rent
+  const direct=wages+rent
   const gross=billed-direct
   const operating=gross-p.extra
   const tax=sales*p.deductions/100
-  const net=operating-vat-tax
+  const net=operating-vat-fees-tax
   const margin=x=>billed?x/billed*100:null
-  const required=(direct+p.extra)*(1+p.vat/100)/(1-p.deductions/100)
+  const required=(direct+fees+p.extra)*(1+p.vat/100)/(1-p.deductions/100)
   const processing=billed-services[8]
   const storageNeeded=Math.max(0,required-processing)
   const perLiter=places*days*p.rates[8]
@@ -180,7 +180,7 @@ function render(){
  const profit=(name,n,m)=>row([name,num(n),pct(m),'Рентабельность от выручки'],'profit'+(n<0?' loss':''))
  const team=(id,revenue,qty)=>{
    const label='<label class="adjust">'+staff[id]+'<span>'+field(id,p[id],staff[id]+', человек в смене')+' чел. в смене</span></label>'
-   const payroll=p[id]*DAYS*p.pay*(1+p.fees/100)
+   const payroll=p[id]*DAYS*p.pay
    return line(label,revenue,num(qty)+' ШК/сутки · '+num(qty*DAYS)+' ШК/мес. · ФОТ '+num(payroll)+' ₽','sub')
  }
  const service=i=>{
@@ -195,7 +195,6 @@ function render(){
  group('02   Прямые расходы')+
  line('Аренда паллетомест',-a.rent,num(p.places)+' × 30 ₽ × '+DAYS+' дн.')+
  line('ФОТ сотрудники',-a.wages,a.headcount+' чел. × 15 смен × '+num(p.pay,2)+' ₽')+
- line('Итого ФОТ',-a.labor,'С налогом и комиссией','sub')+
  line('Итого прямые расходы',-a.direct,'Аренда и персонал','sub')+
  profit('Валовая прибыль',a.gross,a.grossMargin)+
  group('03   Операционные расходы')+
@@ -203,7 +202,7 @@ function render(){
  profit('Операционная прибыль',a.operating,a.operatingMargin)+
  group('04   Налоги')+
  line(adjust('vat','НДС'),-a.vat,'Выручка × '+num(p.vat,2)+' / '+num(100+p.vat,2))+
- line(adjust('fees','Налоги самозанятых'),a.fees,p.fees===7.5?'Включено в ФОТ · 6% налог + 1,5% комиссия':'Включено в ФОТ · '+num(p.fees,2)+' % от выплат')+
+ line(adjust('fees','Налоги самозанятых'),-a.fees,p.fees===7.5?'6% налог + 1,5% комиссия':num(p.fees,2)+' % от выплат')+
  line(adjust('deductions','УСН, план'),-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
  profit('Чистая прибыль',a.net,a.netMargin)
  // Preserve the live input nodes and cursor during edits.
