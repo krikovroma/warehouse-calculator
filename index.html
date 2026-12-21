@@ -41,7 +41,7 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 .top{padding:14px 16px}.foot{padding:12px 16px;margin:0}
 #services input{max-width:125px;padding:5px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(3,1fr)}td,th{padding:7px 10px}}
-@media(max-width:660px){main{padding:10px}.grid{grid-template-columns:repeat(2,1fr)}aside,details{padding:12px}.line{gap:7px}td,th{padding:7px 5px}table{font-size:12px}#report td:last-child:not([colspan]),#report th:last-child{display:none}#report td:first-child{width:44%}#services input{width:85px}.button,button{padding:8px}#services td:first-child{min-width:90px}}
+@media(max-width:660px){#breakeven th{white-space:normal}#breakeven td{padding:7px 3px}main{padding:10px}.grid{grid-template-columns:repeat(2,1fr)}aside,details{padding:12px}.line{gap:7px}td,th{padding:7px 5px}table{font-size:12px}#report td:last-child:not([colspan]),#report th:last-child{display:none}#report td:first-child{width:44%}#services input{width:85px}.button,button{padding:8px}#services td:first-child{min-width:90px}}
 </style>
 <main>
 <header><div><div class="tag">ПФЦ / МЕСЯЧНЫЙ ПЛАН</div><h1>Финансовая модель</h1></div>
@@ -62,9 +62,14 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <p class="note foot">Доли и рентабельность рассчитаны от выручки без НДС. При нулевой выручке стоит прочерк. Расходы показаны со знаком минус. Суммы округляются после расчёта.</p>
 </section>
 <section>
+<h2 class="top">Точка безубыточности за месяц</h2>
+<div class="scroll"><table id="breakeven"></table></div>
+<p class="note foot" id="threshold"></p>
+</section>
+<section>
 <h2 class="top">Прибыль при разной плотности хранения</h2>
 <div class="scroll"><table id="cases"></table></div>
-<p class="note foot" id="threshold"></p>
+<p class="note foot">Галочкой отмечен текущий сценарий.</p>
 </section>
 <p class="note">УСН задана как плановая доля выручки без НДС. Фактический налог по итогам года может отличаться. Расчёт выполняется в браузере. Чтобы сохранить параметры, скачайте JSON.</p>
 </main>
@@ -95,9 +100,15 @@ function month(p) {
   const margin=x=>sales?x/sales*100:null
   const required=(direct+p.extra)*(1+p.vat/100)/(1-p.deductions/100)
   const processing=billed-services[8]
-  const breakEven=places&&p.rates[8]?Math.ceil(Math.max(0,required-processing)/(places*days*p.rates[8])-1e-8):null
-  return {capacity,occupied,liters,quantities,services,billed,sales,vat,pickers,baseShifts,pickShifts,wages,fees,labor,rent,direct,gross,operating,tax,net,
-    grossMargin:margin(gross),operatingMargin:margin(operating),netMargin:margin(net),processing,breakEven}
+  const storageNeeded=Math.max(0,required-processing)
+  const perLiter=places*days*p.rates[8]
+  const minLiters=!storageNeeded?0:perLiter?storageNeeded/perLiter:null
+  const breakEven=minLiters===null?null:Math.ceil(minLiters-1e-8)
+  const shareNeeded=!storageNeeded?0:occupied&&perLiter?100*minLiters/occupied:null
+  const cushion=billed-required
+  return {required,storageNeeded,minLiters,breakEven,shareNeeded,cushion,
+    capacity,occupied,liters,quantities,services,billed,sales,vat,pickers,baseShifts,pickShifts,wages,fees,labor,rent,direct,gross,operating,tax,net,
+    grossMargin:margin(gross),operatingMargin:margin(operating),netMargin:margin(net),processing}
 }
 if(typeof module!=='undefined')module.exports=month
 </script>
@@ -167,7 +178,16 @@ function render(){
  $('cases').innerHTML=head(['Литров на место',...densities.map(l=>num(l,2)+(l===a.liters?' ✓':''))])+
  row(['Прибыль за месяц, ₽',...cases.map(b=>num(b.net))],'sub')+
  row(['Рентабельность',...cases.map(b=>pct(b.netMargin))])
- $('threshold').textContent=a.breakEven===null?'Для расчёта порога укажите места и тариф хранения.':'Для покрытия затрат при заданном объёме обработки требуется '+num(a.breakEven)+' оплачиваемых л на место. Галочкой отмечен текущий сценарий.'
+ const metric=(label,plan,minimum)=>row([label,plan,minimum])
+ $('breakeven').innerHTML=head(['Показатель','План','Для безубыточности'])+
+ metric('Начисления с НДС, ₽',num(a.billed,2),num(a.required,2))+
+ metric('Обработка, ₽',num(a.processing,2),num(a.processing,2))+
+ metric('Хранение, ₽',num(a.services[8],2),num(a.storageNeeded,2))+
+ metric('Оплачиваемых л на место',num(a.liters,2),a.breakEven===null?'—':num(a.breakEven))+
+ metric('Доля занятого объёма к оплате',pct(p.billable),pct(a.shareNeeded===null?null:Math.ceil(a.shareNeeded*100-1e-8)/100))+
+ row(['Запас над порогом, ₽',num(a.cushion,2),'0'],'profit'+(a.cushion<0?' loss':''))
+ $('threshold').textContent='При неизменных расходах и объёме обработки, с учётом НДС и плановой УСН. Пороги в литрах и процентах округлены вверх. '+(a.shareNeeded===null||a.shareNeeded>100?'При текущем запасе и тарифе хранения выйти в ноль невозможно.':a.storageNeeded===0?'Обработка покрывает все расходы.':'')
+
 }
 document.oninput=e=>{if(e.target.id!=='file')render()}
 $('save').onclick=()=>{
