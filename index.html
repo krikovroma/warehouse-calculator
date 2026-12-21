@@ -50,7 +50,7 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <aside>
 <div class="line"><h2>Параметры месяца</h2><span id="rent"></span></div>
 <div class="grid" id="settings"></div>
-<p class="note" id="crew"></p>
+<p id="volume"></p><p class="note" id="crew"></p>
 <p class="note">Базовые смены включают приёмку, размещение и прочие работы. Сборщики добавляются по норме с округлением вверх. При нулевой норме задайте все смены вручную.</p>
 </aside>
 <details><summary>Тарифы и объёмы услуг</summary>
@@ -71,7 +71,10 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <script>'use strict'
 const RENT_PER_DAY=30
 function month(p) {
-  const {days,places,liters}=p
+  const {days,places}=p
+  const capacity=p.length*p.width*p.height*1000
+  const occupied=capacity*p.fill/100
+  const liters=p.liters??(occupied*p.billable/100)
   const quantities=p.units.map((q,i)=>days*(i===8?places*liters:q*p.load/100))
   const services=quantities.map((q,i)=>q*p.rates[i])
   const billed=services.reduce((a,b)=>a+b,0)
@@ -93,22 +96,22 @@ function month(p) {
   const required=(direct+p.extra)*(1+p.vat/100)/(1-p.deductions/100)
   const processing=billed-services[8]
   const breakEven=places&&p.rates[8]?Math.ceil(Math.max(0,required-processing)/(places*days*p.rates[8])-1e-8):null
-  return {quantities,services,billed,sales,vat,pickers,baseShifts,pickShifts,wages,fees,labor,rent,direct,gross,operating,tax,net,
+  return {capacity,occupied,liters,quantities,services,billed,sales,vat,pickers,baseShifts,pickShifts,wages,fees,labor,rent,direct,gross,operating,tax,net,
     grossMargin:margin(gross),operatingMargin:margin(operating),netMargin:margin(net),processing,breakEven}
 }
 if(typeof module!=='undefined')module.exports=month
 </script>
 <script>
 const initial=null
-const demo={days:30,places:1000,liters:500,load:100,baseDaily:2,speed:1000,pay:3500,fees:10,extra:0,vat:5,deductions:1,
+const demo={days:30,places:1000,length:1.2,width:.8,height:1.8,fill:70,billable:100,load:100,baseDaily:2,speed:1000,pay:3500,fees:10,extra:0,vat:5,deductions:1,
  rates:[8,20,3,8,20,5,1,2,.08],units:[0,0,3000,20,5,1000,1000,900,0]}
-const fields={days:'Дней в месяце',places:'Паллетоместа, шт.',liters:'Литров на место',load:'Объём операций, %',baseDaily:'Базовые смены в сутки',speed:'Сборок за смену',pay:'Ставка за смену, ₽',fees:'Доплаты на ФОТ, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
+const fields={days:'Дней в месяце',places:'Паллетоместа, шт.',length:'Длина ячейки, м',width:'Ширина, м',height:'Высота, м',fill:'Заполнение, %',billable:'Доля к оплате, %',load:'Объём операций, %',baseDaily:'Базовые смены в сутки',speed:'Сборок за смену',pay:'Ставка за смену, ₽',fees:'Доплаты на ФОТ, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
 const names=['Разгрузка коробок','Разгрузка паллет','Приёмка товара','Раскладка коробок','Раскладка паллет','Сборка','Стикеровка','Подготовка к отгрузке','Хранение']
 const units=['кор.','пал.','шт.','кор.','пал.','шт.','шт.','шт.','л·сут.']
 const $=id=>document.getElementById(id)
 const num=(n,d=0)=>Math.abs(n)<0.5*10**(-d)?'0':n.toLocaleString('ru-RU',{maximumFractionDigits:d})
 const pct=n=>n===null?'—':(n||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' %'
-const field=(id,n,label)=>`<input id="${id}" type="number" aria-label="${label}" min="0" step="${id==='places'?'1':'any'}" max="${id==='deductions'?99.99:1e9}" value="${n}" required>`
+const field=(id,n,label)=>`<input id="${id}" type="number" aria-label="${label}" min="0" step="${id==='places'?'1':'any'}" max="${id==='deductions'?99.99:['billable','fill'].includes(id)?100:1e9}" value="${n}" required>`
 const head=arr=>'<thead><tr>'+arr.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'
 const row=(arr,cls='')=>'<tr class="'+cls+'">'+arr.map(x=>'<td>'+x+'</td>').join('')+'</tr>'
 const group=t=>'<tr class="group"><td colspan="4">'+t+'</td></tr>'
@@ -132,7 +135,8 @@ function render(){
  const a=month(p)
  $('period').textContent=p.days+' дн. · рубли'
  $('rent').textContent='Аренда  ·  30 ₽ за место в сутки  ·  '+num(a.rent)+' ₽/мес.'
- $('storage').textContent=num(p.places*p.liters,2)
+ $('storage').textContent=num(p.places*a.liters,2)
+ $('volume').textContent='Ячейка · '+num(a.capacity,2)+' л, занято '+num(a.occupied,2)+' л. К оплате по сценарию · '+num(a.liters,2)+' л на место, всего '+num(a.liters*p.places,2)+' л в сутки.'
  $('crew').textContent='В сутки · '+num(p.baseDaily,2)+' базовых смен + '+a.pickers+' на сборку. За месяц · '+num(a.baseShifts+a.pickShifts,2)+' смен по '+num(p.pay*(1+p.fees/100),2)+' ₽.'
  const line=(name,value,note='',cls='',share=true)=>row([name,num(value),share&&a.sales?pct(value/a.sales*100):'—',note],cls)
  const profit=(name,n,m)=>row([name,num(n),pct(m),'Рентабельность от выручки'],'profit'+(n<0?' loss':''))
@@ -158,9 +162,9 @@ function render(){
  profit('Операционная прибыль',a.operating,a.operatingMargin)+
  line('УСН, план',-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
  profit('Чистая прибыль',a.net,a.netMargin)
- const densities=[...new Set([0,300,500,700,1000,p.liters])].sort((a,b)=>a-b)
+ const densities=[...new Set([0,300,500,700,1000,a.liters])].sort((a,b)=>a-b)
  const cases=densities.map(l=>month({...p,liters:l}))
- $('cases').innerHTML=head(['Литров на место',...densities.map(l=>num(l,2)+(l===p.liters?' ✓':''))])+
+ $('cases').innerHTML=head(['Литров на место',...densities.map(l=>num(l,2)+(l===a.liters?' ✓':''))])+
  row(['Прибыль за месяц, ₽',...cases.map(b=>num(b.net))],'sub')+
  row(['Рентабельность',...cases.map(b=>pct(b.netMargin))])
  $('threshold').textContent=a.breakEven===null?'Для расчёта порога укажите места и тариф хранения.':'Для покрытия затрат при заданном объёме обработки требуется '+num(a.breakEven)+' оплачиваемых л на место. Галочкой отмечен текущий сценарий.'
@@ -184,11 +188,12 @@ $('file').onchange=async e=>{
   x.load??=100
   x.extra??=0
   if(x.perPlace===false&&x.places)x.liters=x.units[8]/x.places
-  if(![28,29,30,31].includes(x.days)||!Number.isInteger(x.places)||x.deductions>=100||
+  if(x.length===undefined&&valid(x.liters))Object.assign(x,{length:1,width:1,height:x.liters/1000,fill:100,billable:100})
+  if(x.fill>100||x.billable>100||![28,29,30,31].includes(x.days)||!Number.isInteger(x.places)||x.deductions>=100||
     !Object.keys(fields).every(k=>valid(x[k]))||![x.rates,x.units].every(a=>Array.isArray(a)&&a.length===9&&a.every(valid)))throw Error()
-  init(x,'Загружены параметры ПФЦ. Проверьте объём хранения и базовые смены.')
+  init(x,'Загружены параметры ПФЦ. Оплата хранения расчётная. Проверьте долю к оплате и базовые смены.')
  }catch{alert('Файл не содержит корректных параметров ПФЦ.')}
  e.target.value=''
 }
-init(initial||demo,initial?'План на основе двух дней запуска. Литры и базовые смены — допущения.':'Пример с условными данными. Для своего расчёта откройте JSON или измените параметры и тарифы.')
+init(initial||demo,initial?initial.note:'Пример с условными данными. Для своего расчёта откройте JSON или измените параметры и тарифы.')
 </script></html>
