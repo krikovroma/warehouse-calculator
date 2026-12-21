@@ -59,7 +59,7 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <section>
 <div class="line top"><h2>Смена 3 + 3 · график 2/2</h2><span>Две бригады по 6 человек</span></div>
 <div class="scroll"><table id="teams"></table></div>
-<p class="note foot">Одна смена в сутки. В среднем по 15 смен в месяц на человека. Каждый собранный товар проходит стикеровку и подготовку к отгрузке. В таблице ФОТ включает доплаты.</p>
+<p class="note foot">Одна смена в сутки. В среднем по 15 смен в месяц на человека. Каждый собранный товар проходит стикеровку и подготовку к отгрузке. ФОТ включает налог самозанятых и комиссию площадки.</p>
 </section>
 <details><summary>Тарифы и состав поставок</summary>
 <div class="grid" id="mix"></div>
@@ -136,7 +136,7 @@ const initial=null
 const demo={places:1000,fill:70,productivity:1200,pay:3500,fees:10,extra:0,vat:5,deductions:1,
  rates:[8,20,3,0,0,5,1,2,.08],boxes:50,pallets:1}
 const fields={places:'Паллетоместа, шт.',fill:'Места Хранения заполнены на',productivity:'ШК на человека за смену',pay:'Ставка за смену, ₽'}
-const financial={fees:'Доплаты на ФОТ, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
+const financial={fees:'Налоги самозанятых, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
 const mix={boxes:'Коробов на 1 000 ШК',pallets:'Паллет на 1 000 ШК'}
 const active=[0,1,2,5,6,7,8]
 const names=['Разгрузка коробок','Разгрузка паллет','Приёмка товара',null,null,'Сборка','Стикеровка','Подготовка к отгрузке','Хранение']
@@ -191,8 +191,7 @@ function render(){
  group('02   Прямые расходы')+
  line('Аренда паллетомест',-a.rent,num(p.places)+' × 30 ₽ × '+DAYS+' дн.')+
  line('Оплата смен',-a.wages,a.headcount+' чел. × 15 смен × '+num(p.pay,2)+' ₽')+
- line(adjust('fees','Доплаты на ФОТ'),-a.fees,num(p.fees,2)+' % от выплат')+
- line('Итого ФОТ с доплатами',-a.labor,'В составе прямых расходов','sub')+
+ line('Итого ФОТ',-a.labor,'С налогом и комиссией','sub')+
  line('Итого прямые расходы',-a.direct,'Аренда и персонал','sub')+
  profit('Валовая прибыль',a.gross,a.grossMargin)+
  group('03   Операционные расходы')+
@@ -200,6 +199,7 @@ function render(){
  profit('Операционная прибыль',a.operating,a.operatingMargin)+
  group('04   Налоги')+
  line(adjust('vat','НДС в начислениях'),a.vat,'Уже исключён из выручки · '+num(p.vat,2)+' / '+num(100+p.vat,2),'',false)+
+ line(adjust('fees','Налоги самозанятых'),a.fees,p.fees===7.5?'Включено в ФОТ · 6% налог + 1,5% комиссия':'Включено в ФОТ · '+num(p.fees,2)+' % от выплат')+
  line(adjust('deductions','УСН, план'),-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
  profit('Чистая прибыль',a.net,a.netMargin)
  // Preserve the live input nodes and cursor during edits.
