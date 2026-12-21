@@ -46,6 +46,10 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 .adjust{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .adjust span{display:inline-flex;align-items:center;gap:5px;color:#516979;font-size:12px}
 .adjust input{width:93px;font-size:14px;padding:4px 6px}
+.detail td:first-child{padding-left:28px;color:#516979}
+.sub .adjust{align-items:flex-start;flex-direction:column;justify-content:flex-start;align-content:flex-start}
+.sub .adjust input{width:65px}
+@media(max-width:660px){.detail td:first-child{padding-left:12px}.sub .adjust span{font-size:11px}}
 </style>
 <main>
 <header><div><div class="tag">ПФЦ / МЕСЯЧНЫЙ ПЛАН</div><h1>Финансовая модель</h1></div>
@@ -56,11 +60,6 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <div class="grid" id="settings"></div>
 <p id="volume"></p><p class="note" id="crew"></p>
 </aside>
-<section>
-<div class="line top"><h2>Смена 3 + 3 · график 2/2</h2><span>Две бригады по 6 человек</span></div>
-<div class="scroll"><table id="teams"></table></div>
-<p class="note foot">Одна смена в сутки. В среднем по 15 смен в месяц на человека. Каждый собранный товар проходит стикеровку и подготовку к отгрузке. ФОТ включает налог самозанятых и комиссию площадки.</p>
-</section>
 <details><summary>Тарифы и состав поставок</summary>
 <div class="grid" id="mix"></div>
 <p class="note">Количество коробов и паллет на 1 000 принятых ШК задаётся отдельно. Значение 0 исключает начисления за соответствующую разгрузку. Для хранения используется весь занятый объём.</p>
@@ -68,7 +67,7 @@ tr:hover td{box-shadow:inset 0 0 0 100px #17786508}
 <section>
 <div class="line top"><h2>Отчёт о прибылях и убытках</h2><span id="period"></span></div>
 <div class="scroll"><table id="report"></table></div>
-<p class="note foot">Голубые поля можно менять прямо в таблице. Доли и рентабельность рассчитаны от выручки без НДС. При нулевой выручке стоит прочерк. Расходы показаны со знаком минус. Суммы округляются после расчёта.</p>
+<p class="note foot">Голубые поля можно менять прямо в таблице. Доли и рентабельность рассчитаны от полной выручки по тарифам. При нулевой выручке стоит прочерк. Расходы показаны со знаком минус. Суммы округляются после расчёта.</p>
 </section>
 <section>
 <h2 class="top">Точка безубыточности за месяц</h2>
@@ -93,11 +92,13 @@ function month(p) {
   const occupied=capacity*p.fill/100
   const liters=p.liters??occupied
   if(!(p.productivity>0))throw new RangeError('Норма должна быть положительной')
-  const workers=6
+  const {receivers=3,dispatchers=3}=p
+  if(![receivers,dispatchers].every(n=>Number.isInteger(n)&&n>=0))throw new RangeError('Численность должна быть целой и неотрицательной')
+  const workers=receivers+dispatchers
   const headcount=2*workers
   const shifts=headcount*15
-  const intake=3*p.productivity
-  const outbound=3*p.productivity
+  const intake=receivers*p.productivity
+  const outbound=dispatchers*p.productivity
   // The mix is stored as boxes and pallets per 1,000 accepted barcodes.
   const daily=[intake*p.boxes/1000,intake*p.pallets/1000,intake,0,0,
     outbound,outbound,outbound,places*liters]
@@ -113,11 +114,11 @@ function month(p) {
   const labor=wages+fees
   const rent=places*days*RENT_PER_DAY
   const direct=labor+rent
-  const gross=sales-direct
+  const gross=billed-direct
   const operating=gross-p.extra
   const tax=sales*p.deductions/100
-  const net=operating-tax
-  const margin=x=>sales?x/sales*100:null
+  const net=operating-vat-tax
+  const margin=x=>billed?x/billed*100:null
   const required=(direct+p.extra)*(1+p.vat/100)/(1-p.deductions/100)
   const processing=billed-services[8]
   const storageNeeded=Math.max(0,required-processing)
@@ -133,10 +134,10 @@ if(typeof module!=='undefined')module.exports=month
 </script>
 <script>
 const initial=null
-const demo={places:1000,fill:70,productivity:1200,pay:3500,fees:10,extra:0,vat:5,deductions:1,
+const demo={receivers:3,dispatchers:3,places:1000,fill:70,productivity:1200,pay:3500,fees:10,extra:0,vat:5,deductions:1,
  rates:[8,20,3,0,0,5,1,2,.08],boxes:50,pallets:1}
 const fields={places:'Паллетоместа, шт.',fill:'Места Хранения заполнены на',productivity:'ШК на человека за смену',pay:'Ставка за смену, ₽'}
-const financial={fees:'Налоги самозанятых, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС в тарифе, %',deductions:'План УСН, %'}
+const financial={fees:'Налоги самозанятых, %',extra:'Прочие расходы, ₽/мес.',vat:'НДС, %',deductions:'План УСН, %'}
 const mix={boxes:'Коробов на 1 000 ШК',pallets:'Паллет на 1 000 ШК'}
 const active=[0,1,2,5,6,7,8]
 const names=['Разгрузка коробок','Разгрузка паллет','Приёмка товара',null,null,'Сборка','Стикеровка','Подготовка к отгрузке','Хранение']
@@ -144,12 +145,13 @@ const units=['кор.','пал.','шт.','кор.','пал.','шт.','шт.','ш
 const $=id=>document.getElementById(id)
 const num=(n,d=0)=>Math.abs(n)<0.5*10**(-d)?'0':n.toLocaleString('ru-RU',{maximumFractionDigits:d})
 const pct=n=>n===null?'—':(n||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' %'
-const field=(id,n,label)=>`<input id="${id}" type="number" aria-label="${label}" min="${id==='productivity'?1:0}" step="${['places','productivity'].includes(id)?'1':'any'}" max="${id==='deductions'?99.99:id==='fill'?100:1e9}" value="${n}" required>`
+const field=(id,n,label)=>`<input id="${id}" type="number" aria-label="${label}" min="${id==='productivity'?1:0}" step="${['places','productivity','receivers','dispatchers'].includes(id)?'1':'any'}" max="${id==='deductions'?99.99:id==='fill'?100:1e9}" value="${n}" required>`
 const head=arr=>'<thead><tr>'+arr.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>'
 const row=(arr,cls='')=>'<tr class="'+cls+'">'+arr.map(x=>'<td>'+x+'</td>').join('')+'</tr>'
 const group=t=>'<tr class="group"><td colspan="4">'+t+'</td></tr>'
 let p,source
-const keys=Object.keys({...fields,...financial,...mix})
+const staff={receivers:'Приёмка и разгрузка',dispatchers:'Сборка, стикеровка и отгрузка'}
+const keys=Object.keys({...staff,...fields,...financial,...mix})
 function init(obj,message){
  source=message
  p={...obj}
@@ -173,21 +175,23 @@ function render(){
  active.forEach(i=>$('u'+i).textContent=num(a.daily[i],2))
  $('volume').textContent='Ячейка · '+num(a.capacity,2)+' л, занято '+num(a.liters,2)+' л на место. Всего '+num(a.liters*p.places,2)+' л.'
  $('crew').textContent='В штате '+a.headcount+' человек · '+a.shifts+' человеко-смен за месяц. План при полной выработке.'
- $('teams').innerHTML=head(['Участок','В смене','ШК в сутки','ШК в месяц','Начисления, ₽','ФОТ, ₽'])+
- row(['Приёмка и разгрузка',3,num(a.daily[2]),num(a.quantities[2]),num(a.intakeRevenue),num(a.labor/2)])+
- row(['Сборка, стикеровка и отгрузка',3,num(a.daily[5]),num(a.quantities[5]),num(a.outboundRevenue),num(a.labor/2)])
  const adjust=(id,title)=>'<label class="adjust">'+title+'<span>'+field(id,p[id],financial[id])+(id==='extra'?'₽':'%')+'</span></label>'
- const line=(name,value,note='',cls='',share=true)=>row([name,num(value),share&&a.sales?pct(value/a.sales*100):'—',note],cls)
+ const line=(name,value,note='',cls='',share=true)=>row([name,num(value),share&&a.billed?pct(value/a.billed*100):'—',note],cls)
  const profit=(name,n,m)=>row([name,num(n),pct(m),'Рентабельность от выручки'],'profit'+(n<0?' loss':''))
- const services=active.map(i=>{
-   const value=a.services[i]
-   $('s'+i).textContent=num(value)
-   return line(names[i],value,num(a.quantities[i],2)+' '+units[i]+' × '+num(p.rates[i],4)+' ₽','',false)
- }).join('')
+ const team=(id,revenue,qty)=>{
+   const label='<label class="adjust">'+staff[id]+'<span>'+field(id,p[id],staff[id]+', человек в смене')+' чел. в смене</span></label>'
+   const payroll=p[id]*DAYS*p.pay*(1+p.fees/100)
+   return line(label,revenue,num(qty)+' ШК/сутки · '+num(qty*DAYS)+' ШК/мес. · ФОТ '+num(payroll)+' ₽','sub')
+ }
+ const service=i=>{
+   $('s'+i).textContent=num(a.services[i])
+   return line(names[i],a.services[i],num(a.quantities[i],2)+' '+units[i]+' × '+num(p.rates[i],4)+' ₽',i===8?'sub':'detail',false)
+ }
  const reportHTML=head(['Статья','За месяц, ₽','% выручки','Расчёт'])+
- group('01   Начисления за услуги')+services+
- line('Всего начислено',a.billed,'С учётом НДС','sub',false)+
- line('Выручка без НДС',a.sales,'База для рентабельности','sub')+
+ group('01   Начисления за услуги')+
+ team('receivers',a.intakeRevenue,a.daily[2])+service(0)+service(1)+service(2)+
+ team('dispatchers',a.outboundRevenue,a.daily[5])+service(5)+service(6)+service(7)+
+ service(8)+line('Выручка',a.billed,'По тарифам WB','profit')+
  group('02   Прямые расходы')+
  line('Аренда паллетомест',-a.rent,num(p.places)+' × 30 ₽ × '+DAYS+' дн.')+
  line('ФОТ сотрудники',-a.wages,a.headcount+' чел. × 15 смен × '+num(p.pay,2)+' ₽')+
@@ -198,7 +202,7 @@ function render(){
  line(adjust('extra','Прочие расходы'),-p.extra,'За месяц')+
  profit('Операционная прибыль',a.operating,a.operatingMargin)+
  group('04   Налоги')+
- line(adjust('vat','НДС в начислениях'),a.vat,'Уже исключён из выручки · '+num(p.vat,2)+' / '+num(100+p.vat,2),'',false)+
+ line(adjust('vat','НДС'),-a.vat,'Выручка × '+num(p.vat,2)+' / '+num(100+p.vat,2))+
  line(adjust('fees','Налоги самозанятых'),a.fees,p.fees===7.5?'Включено в ФОТ · 6% налог + 1,5% комиссия':'Включено в ФОТ · '+num(p.fees,2)+' % от выплат')+
  line(adjust('deductions','УСН, план'),-a.tax,num(p.deductions,2)+' % от выручки без НДС')+
  profit('Чистая прибыль',a.net,a.netMargin)
@@ -224,12 +228,12 @@ function render(){
  row(['Рентабельность',...cases.map(b=>pct(b.netMargin))])
  const metric=(label,plan,minimum)=>row([label,plan,minimum])
  $('breakeven').innerHTML=head(['Показатель','План','Для безубыточности'])+
- metric('Начисления с НДС, ₽',num(a.billed,2),num(a.required,2))+
+ metric('Выручка, ₽',num(a.billed,2),num(a.required,2))+
  metric('Обработка, ₽',num(a.processing,2),num(a.processing,2))+
  metric('Хранение, ₽',num(a.services[8],2),num(a.storageNeeded,2))+
  metric('Литров на место',num(a.liters,2),a.breakEven===null?'—':num(a.breakEven))+
  row(['Запас над порогом, ₽',num(a.cushion,2),'0'],'profit'+(a.cushion<0?' loss':''))
- $('threshold').textContent='При неизменных расходах и объёме обработки, с учётом НДС и плановой УСН. Порог в литрах округлён вверх. '+(a.minLiters===null||a.minLiters>CAPACITY?'При текущей вместимости и тарифе хранения выйти в ноль невозможно.':a.storageNeeded===0?'Обработка покрывает все расходы.':'')
+ $('threshold').textContent='При неизменных расходах и объёме обработки, с учётом налогов. Порог в литрах округлён вверх. '+(a.minLiters===null||a.minLiters>CAPACITY?'При текущей вместимости и тарифе хранения выйти в ноль невозможно.':a.storageNeeded===0?'Обработка покрывает все расходы.':'')
 
 }
 document.oninput=e=>{if(e.target.id!=='file')render()}
@@ -246,6 +250,8 @@ $('file').onchange=async e=>{
  try{
   const x=JSON.parse(await file.text())
   const valid=n=>Number.isFinite(n)&&n>=0&&n<=1e9
+  x.receivers??=3
+  x.dispatchers??=3
   x.productivity??=1200
   x.extra??=0
   if(Array.isArray(x.units)&&x.units.length===9&&x.units.every(valid)){
@@ -255,7 +261,7 @@ $('file').onchange=async e=>{
   if(x.fill===undefined&&valid(x.liters)){
     x.fill=x.liters/CAPACITY*100
   }
-  if(x.fill>100||!Number.isInteger(x.productivity)||x.productivity<1||!Number.isInteger(x.places)||x.deductions>=100||
+  if(![x.receivers,x.dispatchers].every(Number.isInteger)||x.fill>100||!Number.isInteger(x.productivity)||x.productivity<1||!Number.isInteger(x.places)||x.deductions>=100||
     !keys.every(k=>valid(x[k]))||!Array.isArray(x.rates)||x.rates.length!==9||!x.rates.every(valid))throw Error()
   init(x,'Загружены параметры ПФЦ. Хранение рассчитано по всему занятому объёму.')
  }catch{alert('Файл не содержит корректных параметров ПФЦ.')}
